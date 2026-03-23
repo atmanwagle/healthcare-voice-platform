@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "healthcare-voice-platform"
+version = "0.2.0"
+description = "AI voice platform for healthcare operations — voice agents, browser agents, and orchestration for navigating payer portals, verifying eligibility, and automating claims workflows"
+authors = [{ name = "Healthcare Voice Platform", email = "dev@example.com" }]
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "openai-agents[voice]>=0.12.0",
+    "openai>=1.51.0",
+    "browser-use>=0.2.0",
+    "httpx>=0.27.0",
+    "beautifulsoup4>=4.12.0",
+    "ddgs>=1.1.7",
+    "sounddevice>=0.4.7",
+    "numpy>=1.26",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.4.0",
+    "python-dotenv>=1.0.1",
+    "tenacity>=8.3.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "rich>=13.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.4",
+]
+
+[project.urls]
+homepage = "https://github.com/example/healthcare-voice-platform"
+
+[project.scripts]
+hvp = "healthcare_voice_platform.cli:main"
+hvp-web = "healthcare_voice_platform.web:run"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
