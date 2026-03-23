@@ -145,46 +145,54 @@ async def _voice_loop(orchestrator: Orchestrator) -> None:
 
             print("Listening... (speak naturally, Ctrl+C to stop)\n")
 
-            async for event in session:
-                if shutdown.is_set():
-                    break
+            async def _event_loop():
+                nonlocal mic_live
+                async for event in session:
+                    if event.type == "audio":
+                        mic_live = False
+                        play_q.put(event.audio.data)
 
-                if event.type == "audio":
-                    mic_live = False
-                    play_q.put(event.audio.data)
+                    elif event.type == "audio_end":
+                        pass
 
-                elif event.type == "audio_end":
-                    pass
+                    elif event.type == "audio_interrupted":
+                        while not play_q.empty():
+                            try:
+                                play_q.get_nowait()
+                            except queue.Empty:
+                                break
+                        mic_live = True
 
-                elif event.type == "audio_interrupted":
-                    while not play_q.empty():
-                        try:
-                            play_q.get_nowait()
-                        except queue.Empty:
-                            break
-                    mic_live = True
+                    elif event.type == "agent_start":
+                        agent_name = getattr(event, "agent", None)
+                        if agent_name:
+                            print(f"  [{agent_name.name}]")
 
-                elif event.type == "agent_start":
-                    agent_name = getattr(event, "agent", None)
-                    if agent_name:
-                        print(f"  [{agent_name.name}]")
+                    elif event.type == "history_updated":
+                        for item in getattr(event, "items", []):
+                            role = getattr(item, "role", "")
+                            text = ""
+                            if hasattr(item, "content"):
+                                for part in item.content:
+                                    if hasattr(part, "transcript"):
+                                        text = part.transcript
+                                    elif hasattr(part, "text"):
+                                        text = part.text
+                            if text:
+                                label = "You" if role == "user" else "Assistant"
+                                print(f"  {label}: {text}")
 
-                elif event.type == "history_updated":
-                    for item in getattr(event, "items", []):
-                        role = getattr(item, "role", "")
-                        text = ""
-                        if hasattr(item, "content"):
-                            for part in item.content:
-                                if hasattr(part, "transcript"):
-                                    text = part.transcript
-                                elif hasattr(part, "text"):
-                                    text = part.text
-                        if text:
-                            label = "You" if role == "user" else "Assistant"
-                            print(f"  {label}: {text}")
+                    elif event.type == "error":
+                        print(f"  Error: {event}")
 
-                elif event.type == "error":
-                    print(f"  Error: {event}")
+            event_task = asyncio.create_task(_event_loop())
+            await shutdown.wait()
+            event_task.cancel()
+            try:
+                await event_task
+            except asyncio.CancelledError:
+                pass
+            print("\nStopping...")
 
     except Exception as exc:
         if not shutdown.is_set():
